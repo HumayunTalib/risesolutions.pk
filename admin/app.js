@@ -157,7 +157,7 @@
         ${ck('portrait', 'Portrait orientation')}${sl('stack', 'Modules per table (deep)', 1, 4, 1)}${sl('tilt', 'Tilt (°)', 0, 35, 1)}
         <div style="margin-bottom:8px"><label>Facing</label><select data-k="face"><option value="S" ${m.face === 'S' ? 'selected' : ''}>South</option><option value="N" ${m.face === 'N' ? 'selected' : ''}>North</option></select></div>
         ${sl('rowGap', 'Gap between rows (ft)', 0, 12, 0.25)}${sl('gapX', 'Gap between modules (ft)', 0, 1, 0.01)}${sl('margin', 'Edge margin (ft)', 0, 15, 0.5)}</fieldset>
-      <fieldset><legend>Show</legend>${ck('showRoof', 'Shell roof')}${ck('showWalls', 'Walls & columns')}${ck('showStructure', 'Steel structure')}</fieldset>
+      <fieldset><legend>Show</legend>${ck('showSite', 'Master plan site')}${ck('showRoof', 'Shell roof')}${ck('showWalls', 'Walls & columns')}${ck('showStructure', 'Steel structure')}</fieldset>
       <div class="row"><button class="btn s" id="clrx">Restore removed modules</button><button class="btn s" id="rst">Reset to defaults</button></div>
     </div>
     <div id="view"><div id="hud"></div><div id="vbtn">${['iso', 'top', 'front', 'side'].map(v => `<button class="btn s" data-v="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}<button class="btn s" id="snap">Save snapshot</button></div>
@@ -179,6 +179,7 @@
       const patch = { [k]: v };
       if (['shells', 'portrait', 'stack', 'L', 'W', 'modW', 'modL', 'rowGap', 'margin', 'gapX', 'tilt', 'face'].includes(k)) patch.excluded = []; // layout changed: removed-module keys no longer match
       model.set(patch);
+      if (k === 'showSite') model.view('iso');
       if (k === 'shells') bays();
     });
     $('#vbtn').onclick = e => { const v = e.target.dataset.v; if (v) model.view(v); if (e.target.id === 'snap') { p.snapshot = model.snapshot(); save(); e.target.textContent = 'Saved ✓'; setTimeout(() => e.target.textContent = 'Save snapshot', 1500); } };

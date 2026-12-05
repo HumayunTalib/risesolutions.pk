@@ -1,14 +1,42 @@
 // Parametric 3D model: rectangular shed with barrel-shell roof and a raised
 // steel-girder solar structure above it. Units are feet. X = building length,
-// Z = building width, Y = up. South faces -Z by default.
+// Z = building width, Y = up. North is -Z, south is +Z.
 const RM3D = (() => {
   const DEF = {
     L: 355.83, W: 141.83, wallH: 37, shells: '3,4,3', shellRise: 8, midRaise: 3,
     clearance: 3, postSpacing: 13,
     watt: 585, modW: 3.71, modL: 7.48, portrait: true, stack: 2, tilt: 10, face: 'S',
     gapX: 0.08, rowGap: 1.5, margin: 2, bays: [true, true, true],
-    showStructure: true, showRoof: true, showWalls: true, excluded: []
+    showStructure: true, showRoof: true, showWalls: true, showSite: false, excluded: []
   };
+
+  // Master plan surroundings, traced from the site master plan drawing.
+  // Rectangles are in drawing pixels; K converts to feet (calibrated on the
+  // shed: 415 px = 355'-10"). The shed centre (477.5, 467.5) is the origin.
+  // North is up on the drawing and maps to -Z here (north up in top view), so south is +Z.
+  const K = 0.8574, OX = 477.5, OY = 467.5;
+  const SITE = [
+    // [label, x0, y0, x1, y1, height ft, colour, kind]
+    ["Main road 110' wide", 160, 45, 740, 175, 0.3, 0x5b6166, 'road'],
+    ["Road 80' wide", 205, 175, 262, 1030, 0.3, 0x5b6166, 'road'],
+    ['Road', 262, 300, 700, 372, 0.3, 0x6b7176, 'road'],
+    ["Road 80' wide", 262, 560, 700, 628, 0.3, 0x6b7176, 'road'],
+    ['Road', 690, 300, 742, 1000, 0.3, 0x6b7176, 'road'],
+    ['Office', 318, 183, 410, 295, 24, 0xf0ebe0, 'bldg'],
+    ['Existing building', 590, 190, 700, 270, 30, 0xd9d2c4, 'bldg'],
+    ['Site for silos', 262, 630, 350, 990, 0.6, 0xc9b98f, 'pad'],
+    ['Process area', 352, 632, 540, 830, 0.6, 0xbfc5c8, 'pad'],
+    ['Paddy shed B', 352, 835, 445, 990, 30, 0xe3ddd0, 'bldg'],
+    ['Paddy shed A', 445, 835, 540, 990, 30, 0xe3ddd0, 'bldg'],
+    ['Husk room', 540, 640, 600, 710, 25, 0xddd6c8, 'bldg'],
+    ['Boiler area', 540, 710, 600, 825, 32, 0xcfc6b6, 'bldg'],
+    ['HT / LT / RO / generator rooms', 600, 635, 680, 710, 14, 0xeae4d8, 'bldg'],
+    ['Store', 575, 855, 680, 990, 22, 0xe6e0d2, 'bldg'],
+    ['Staff housing', 215, 1035, 300, 1215, 20, 0xefe9dd, 'bldg']
+  ];
+  const SILOS = [[395, 652], [420, 652], [445, 652], [470, 652], [395, 678], [420, 678], [445, 678], [470, 678]];
+  const HOPPERS = [[368, 702], [398, 702], [428, 702], [458, 702], [492, 702], [522, 702]];
+  const sx = px => (px - OX) * K, sz = py => (py - OY) * K;
 
   function create(el, params, onChange) {
     const P = Object.assign({}, DEF, params || {});
@@ -30,7 +58,7 @@ const RM3D = (() => {
 
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9a8a, 0.75));
     const sun = new THREE.DirectionalLight(0xffffff, 0.75);
-    sun.position.set(-250, 420, -300); sun.castShadow = true;
+    sun.position.set(-250, 420, 300); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -320, right: 320, top: 320, bottom: -320, near: 10, far: 1500 });
     scene.add(sun);
@@ -61,6 +89,31 @@ const RM3D = (() => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
       return g;
+    }
+
+    function label(text, x, y, z) {
+      const c = document.createElement('canvas'), g = c.getContext('2d'), fs = 44;
+      g.font = `600 ${fs}px system-ui,sans-serif`;
+      c.width = Math.ceil(g.measureText(text).width) + 28; c.height = fs + 22;
+      g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(0, 0, c.width, c.height);
+      g.font = `600 ${fs}px system-ui,sans-serif`; g.fillStyle = '#0b3b2e'; g.textBaseline = 'middle'; g.fillText(text, 14, c.height / 2);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+      s.scale.set(c.width / 4, c.height / 4, 1); s.position.set(x, y, z); s.renderOrder = 10; grp.add(s);
+    }
+    function buildSite() {
+      const plot = new THREE.Mesh(new THREE.BoxGeometry((780 - 160) * K, 0.2, (1270 - 45) * K), new THREE.MeshLambertMaterial({ color: 0xd4d6cc }));
+      plot.position.set(sx(470), 0.1, sz(657.5)); plot.receiveShadow = true; grp.add(plot);
+      SITE.forEach(([name, x0, y0, x1, y1, h, col, kind]) => {
+        const w = (x1 - x0) * K, d = (y1 - y0) * K, cx = sx((x0 + x1) / 2), cz = sz((y0 + y1) / 2);
+        const m = box(w, h, d, new THREE.MeshLambertMaterial({ color: col }), cx, h / 2 + 0.2, cz);
+        if (kind === 'road') m.castShadow = false;
+        if (kind !== 'road' || name.includes("'")) label(name, cx, h + (kind === 'road' ? 6 : 12), cz);
+      });
+      const steel = new THREE.MeshLambertMaterial({ color: 0xb8c0c6 });
+      SILOS.forEach(([x, y]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(9 * K, 9 * K, 55, 20), steel); m.position.set(sx(x), 28, sz(y)); m.castShadow = true; grp.add(m); const top = new THREE.Mesh(new THREE.ConeGeometry(9 * K, 6, 20), steel); top.position.set(sx(x), 58.5, sz(y)); grp.add(top); });
+      HOPPERS.forEach(([x, y]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(8 * K, 2, 30, 16), steel); m.position.set(sx(x), 30, sz(y)); m.castShadow = true; grp.add(m); });
+      label('Silos', sx(432), 72, sz(665));
+      label('Shell-roof shed (solar)', 0, P.wallH + P.shellRise + 30, P.W / 2 + 10);
     }
 
     function layout() {
@@ -97,11 +150,12 @@ const RM3D = (() => {
         box(0.8, bays[bays.length - 1].base, P.W, M.wall, P.L / 2, bays[bays.length - 1].base / 2, 0);
         bays.forEach(b => { for (let i = 0; i <= b.n; i++) { const x = b.x0 + (b.x1 - b.x0) * i / b.n; [-1, 1].forEach(s => box(2, b.base, 2, M.col, x, b.base / 2, s * P.W / 2)); } });
       }
+      if (P.showSite) buildSite();
       // Shell roof
       if (P.showRoof) bays.forEach(b => { const sp = (b.x1 - b.x0) / b.n; for (let i = 0; i < b.n; i++) { const m = new THREE.Mesh(shellGeom(b.x0 + i * sp, sp, P.shellRise, b.base, P.W), M.shell); m.castShadow = m.receiveShadow = true; grp.add(m); } });
 
       // Panels
-      const zs = P.face === 'S' ? 1 : -1; // low edge toward the facing side
+      const zs = P.face === 'S' ? -1 : 1; // -1: low edge on +Z (south), modules face south
       const z0 = -P.W / 2 + P.margin;
       const items = [];
       bays.forEach((b, bi) => {
@@ -189,8 +243,10 @@ const RM3D = (() => {
     });
 
     function view(v) {
-      const d = Math.max(P.L, P.W);
-      const pos = { iso: [-0.75 * d, 0.6 * d, -0.9 * d], top: [0, 1.5 * d, 0.01], front: [0, 0.18 * d, -1.25 * d], side: [-1.3 * d, 0.2 * d, 0] }[v] || [-0.75 * d, 0.6 * d, -0.9 * d];
+      const d = P.showSite ? 900 : Math.max(P.L, P.W);
+      const s = P.showSite ? 700 : 320;
+      Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s }); sun.shadow.camera.updateProjectionMatrix();
+      const pos = { iso: [-0.75 * d, 0.6 * d, 0.9 * d], top: [0, 1.5 * d, 0.01], front: [0, 0.18 * d, 1.25 * d], side: [-1.3 * d, 0.2 * d, 0] }[v] || [-0.75 * d, 0.6 * d, 0.9 * d];
       cam.position.set(...pos); ctl.target.set(0, P.wallH * 0.7, 0); ctl.update();
     }
     function resize() { renderer.setSize(W(), H()); cam.aspect = W() / H(); cam.updateProjectionMatrix(); }
