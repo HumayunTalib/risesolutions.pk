@@ -161,3 +161,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .who .role.partner{background:#3b7dc4}
 body.ro .adm,body.ro #nc,body.ro #np,body.ro #nu,body.ro #dc,body.ro #dp,body.ro #clrx,body.ro #rst,body.ro #snap,body.ro [data-rm],body.ro label:has(#up){display:none!important}
 body.ro .topbar h1::after{content:"View only";margin-left:10px;vertical-align:middle;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:99px;background:#e8f0fa;color:#3b7dc4}
+
+/* boot: hide login while restoring a session */
+body.boot #login,body.boot #app{visibility:hidden}
+body.boot::after{content:"Loading…";position:fixed;inset:0;display:grid;place-items:center;font:600 14px Inter,system-ui,sans-serif;color:#5f6b67}

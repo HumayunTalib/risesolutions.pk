@@ -64,7 +64,8 @@
     DB = await RC.decJSON(KEY, env);
     if (local && local.salt && !local.kid) await migrateV1(local, user, pass);
     setMe(user);
-    sessionStorage.setItem(SS, JSON.stringify({ raw: RC.b64(RAW), kid: ENV.kid, u: ME.u }));
+    const sess = JSON.stringify({ raw: RC.b64(RAW), kid: ENV.kid, u: ME.u, exp: Date.now() + 7 * 864e5 });
+    sessionStorage.setItem(SS, sess); if ($('#lrem').checked) localStorage.setItem(SS, sess); else localStorage.removeItem(SS);
   }
   // Older browsers hold edits encrypted directly with the admin password: bring them over once.
   async function migrateV1(local, user, pass) {
@@ -76,14 +77,14 @@
     } catch { /* not this user's old data */ }
   }
   async function resume() {
-    const s = JSON.parse(sessionStorage.getItem(SS) || 'null'); if (!s || !s.kid) return false;
+    const s = JSON.parse(sessionStorage.getItem(SS) || localStorage.getItem(SS) || 'null'); if (!s || !s.kid || (s.exp && s.exp < Date.now())) { localStorage.removeItem(SS); return false; }
     try {
       RAW = RC.unb64(s.raw); KEY = await RC.keyFromRaw(RAW);
       const local = JSON.parse(localStorage.getItem(LS) || 'null');
       const env = local && local.kid === s.kid ? local : await fetchJSON('data/data.enc');
       ENV = { kid: env.kid, keys: env.keys }; DB = await RC.decJSON(KEY, env); setMe(s.u);
       return true;
-    } catch { sessionStorage.removeItem(SS); return false; }
+    } catch { sessionStorage.removeItem(SS); localStorage.removeItem(SS); return false; }
   }
   $('#lform').addEventListener('submit', async e => {
     e.preventDefault(); $('#lerr').textContent = ''; $('#lbtn').disabled = true; $('#lbtn').textContent = 'Signing in…';
@@ -91,7 +92,7 @@
     catch { $('#lerr').textContent = 'Wrong username or password.'; }
     finally { $('#lbtn').disabled = false; $('#lbtn').textContent = 'Sign in'; }
   });
-  $('#bout').onclick = () => { sessionStorage.removeItem(SS); location.hash = ''; location.reload(); };
+  $('#bout').onclick = () => { sessionStorage.removeItem(SS); localStorage.removeItem(SS); location.hash = ''; location.reload(); };
   $('#bexport').onclick = () => isAdmin() && exportData();
   $('#menu').onclick = () => $('#side').classList.toggle('open');
   function start() { $('#login').classList.add('hid'); $('#app').classList.remove('hid'); route(); }
@@ -379,5 +380,5 @@
     list(); if (p.files.length) open(0);
   }
 
-  resume().then(ok => { if (ok) start(); else $('#lu').focus(); });
+  resume().then(ok => { document.body.classList.remove('boot'); if (ok) start(); else $('#lu').focus(); });
 })();

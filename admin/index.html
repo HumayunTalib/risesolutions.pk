@@ -10,9 +10,9 @@
 <link rel="icon" type="image/png" href="../assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="admin.css?v=b15b3b3e">
 </head>
-<body>
+<body class="boot">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
   <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -45,6 +45,7 @@
     <h1>Welcome back</h1><p class="muted" style="margin:0 0 22px;font-size:13px">Sign in to the RISE project console.</p>
     <div class="f"><label for="lu">Username</label><input id="lu" name="username" autocomplete="username" required></div>
     <div class="f"><label for="lp">Password</label><input id="lp" name="password" type="password" autocomplete="current-password" required></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:0 0 14px;cursor:pointer"><input type="checkbox" id="lrem" style="width:auto"> Keep me signed in on this device for 7 days</label>
     <div id="lerr" role="alert"></div>
     <button class="btn p" style="width:100%;justify-content:center;padding:11px" id="lbtn">Sign in</button>
     <p class="muted" style="margin:18px 0 0"><a href="../">← Back to website</a></p>
@@ -74,11 +75,11 @@
   </div>
 </section>
 
-<script src="vendor/three.min.js"></script>
-<script src="vendor/OrbitControls.js"></script>
-<script src="crypto.js"></script>
-<script src="model3d.js"></script>
-<script src="quote.js"></script>
-<script src="app.js"></script>
+<script src="vendor/three.min.js?v=7a7802bf" defer></script>
+<script src="vendor/OrbitControls.js?v=63530cfe" defer></script>
+<script src="crypto.js?v=c64960f3" defer></script>
+<script src="model3d.js?v=605ca052" defer></script>
+<script src="quote.js?v=638cd2ac" defer></script>
+<script src="app.js?v=082931b6" defer></script>
 </body>
 </html>
