@@ -50,20 +50,20 @@ const RM3D = (() => {
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xcfe3ee);
-    scene.fog = new THREE.Fog(0xcfe3ee, 900, 2200);
+    scene.background = (() => { const c = document.createElement('canvas'); c.width = 2; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#7fb2db'); gr.addColorStop(0.55, '#cfe3f1'); gr.addColorStop(1, '#eef3ee'); g.fillStyle = gr; g.fillRect(0, 0, 2, 256); return new THREE.CanvasTexture(c); })();
+    scene.fog = new THREE.Fog(0xe4eef0, 1200, 3200);
     const cam = new THREE.PerspectiveCamera(40, W() / H(), 1, 5000);
     const ctl = new THREE.OrbitControls(cam, renderer.domElement);
     ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.495;
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9a8a, 0.75));
+    scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x8a9a7a, 0.7));
     const sun = new THREE.DirectionalLight(0xffffff, 0.75);
     sun.position.set(-250, 420, 300); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -320, right: 320, top: 320, bottom: -320, near: 10, far: 1500 });
     scene.add(sun);
 
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshLambertMaterial({ color: 0xb9c7b0 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshLambertMaterial({ color: 0xc5d2b8 }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
     const grp = new THREE.Group(); scene.add(grp);
@@ -73,9 +73,17 @@ const RM3D = (() => {
       shell: new THREE.MeshLambertMaterial({ color: 0xd8d4cc, side: THREE.DoubleSide }),
       col: new THREE.MeshLambertMaterial({ color: 0x9aa3a8 }),
       steel: new THREE.MeshLambertMaterial({ color: 0x2f3b45 }),
-      panel: new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 80, specular: 0x334455 })
+      frame: new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 60, specular: 0x888888 })
     };
-    const C_ON = new THREE.Color(0x1b3f8f), C_OFF = new THREE.Color(0xe07a6a);
+    // Module face: dark cells with a fine silver grid, like a real panel.
+    function cellTex(nx, ny) {
+      const c = document.createElement('canvas'); c.width = nx * 24; c.height = ny * 24; const g = c.getContext('2d');
+      g.fillStyle = '#c7ccd1'; g.fillRect(0, 0, c.width, c.height);
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const gr = g.createLinearGradient(0, j * 24, 0, j * 24 + 24); gr.addColorStop(0, '#1d3463'); gr.addColorStop(1, '#14264d'); g.fillStyle = gr; g.fillRect(i * 24 + 1, j * 24 + 1, 22, 22); }
+      const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+    }
+    const FACE = { p: new THREE.MeshPhongMaterial({ map: cellTex(6, 10), shininess: 90, specular: 0x6688aa }), l: new THREE.MeshPhongMaterial({ map: cellTex(10, 6), shininess: 90, specular: 0x6688aa }) };
+    const C_ON = new THREE.Color(0xffffff), C_OFF = new THREE.Color(0xff6a55);
     const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; grp.add(m); return m; };
 
     function shellGeom(x0, span, rise, baseY, W) {
@@ -172,8 +180,9 @@ const RM3D = (() => {
         }
       });
       const ex = new Set(P.excluded);
-      const geo = new THREE.BoxGeometry(mw - 0.04, 0.13, ml - 0.04);
-      panelMesh = new THREE.InstancedMesh(geo, M.panel, Math.max(1, items.length));
+      const geo = new THREE.BoxGeometry(mw - 0.04, 0.15, ml - 0.04);
+      const face = P.portrait ? FACE.p : FACE.l;
+      panelMesh = new THREE.InstancedMesh(geo, [M.frame, M.frame, face, M.frame, M.frame, M.frame], Math.max(1, items.length));
       panelMesh.count = items.length; panelMesh.castShadow = true;
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), zs > 0 ? -t : t);
       const mtx = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
