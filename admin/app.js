@@ -14,7 +14,10 @@
   // Monthly share of annual PV yield for central Punjab (Lahore), Jan..Dec.
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const PROFILE = [95, 110, 140, 155, 165, 150, 135, 130, 130, 125, 105, 90].map(v => v / 1530);
-  let KEY = null, RAW = null, SALT = null, DB = null, model = null;
+  let KEY = null, RAW = null, DB = null, model = null;
+  // Envelope: one random data key (KID) encrypts everything; each user has it wrapped with their own password.
+  let ENV = null, ME = null; // ENV = { kid, keys: [{ id, salt, w }] }; ME = { u, name, role }
+  const isAdmin = () => ME && ME.role === 'admin';
 
   // ---------- storage ----------
   const idb = (() => {
@@ -23,7 +26,8 @@
     return { get: k => tx('readonly', s => s.get(k)), put: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)) };
   })();
   let saveT;
-  function save() { clearTimeout(saveT); saveT = setTimeout(async () => { try { localStorage.setItem(LS, JSON.stringify({ salt: SALT, ...(await RC.encJSON(KEY, DB)) })); } catch (e) { console.error(e); } }, 400); }
+  const envelope = async () => ({ v: 2, kid: ENV.kid, keys: ENV.keys, ...(await RC.encJSON(KEY, DB)) });
+  function save() { if (!isAdmin()) return; clearTimeout(saveT); saveT = setTimeout(async () => { try { localStorage.setItem(LS, JSON.stringify(await envelope())); } catch (e) { console.error(e); } }, 400); }
   async function fetchJSON(u) { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return r.json(); }
   async function fileBlob(f) {
     let box = await idb.get(f.id).catch(() => null);
@@ -33,20 +37,51 @@
   }
 
   // ---------- auth ----------
+  const uidOf = async u => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rise:' + u.trim().toLowerCase())))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 24);
+  async function wrapFor(u, pass) {
+    const salt = RC.b64(crypto.getRandomValues(new Uint8Array(16)));
+    const kek = await RC.keyFromRaw(await RC.deriveRaw(u, pass, salt));
+    return { id: await uidOf(u), salt, w: await RC.encBytes(kek, RAW) };
+  }
+  function setMe(u) {
+    const rec = (DB.users || []).find(x => x.u === u.trim().toLowerCase());
+    ME = rec ? { ...rec } : { u, name: u, role: 'partner' };
+    document.body.classList.toggle('ro', !isAdmin());
+    $('#who').innerHTML = `<b>${esc(ME.name)}</b><span class="role ${ME.role}">${ME.role === 'admin' ? 'Admin' : 'Partner'}</span>`;
+  }
+  async function openEnv(env, u, pass) {
+    const id = await uidOf(u), k = env.keys.find(x => x.id === id); if (!k) throw new Error('no user');
+    const kek = await RC.keyFromRaw(await RC.deriveRaw(u, pass, k.salt));
+    return RC.decBytes(kek, k.w);
+  }
   async function login(user, pass) {
     const seed = await fetchJSON('data/data.enc');
-    SALT = seed.salt; RAW = await RC.deriveRaw(user, pass, SALT); KEY = await RC.keyFromRaw(RAW);
     let local = null; try { local = JSON.parse(localStorage.getItem(LS) || 'null'); } catch { }
-    if (local && local.salt === SALT) { try { DB = await RC.decJSON(KEY, local); } catch { DB = null; } }
-    if (!DB) DB = await RC.decJSON(KEY, seed); // throws on wrong credentials
-    sessionStorage.setItem(SS, JSON.stringify({ salt: SALT, raw: RC.b64(RAW) }));
+    const useLocal = local && local.v === 2 && local.kid === seed.kid;
+    let env = useLocal ? local : seed;
+    try { RAW = await openEnv(env, user, pass); } catch (e) { if (!useLocal) throw e; env = seed; RAW = await openEnv(seed, user, pass); }
+    KEY = await RC.keyFromRaw(RAW); ENV = { kid: env.kid, keys: env.keys };
+    DB = await RC.decJSON(KEY, env);
+    if (local && local.salt && !local.kid) await migrateV1(local, user, pass);
+    setMe(user);
+    sessionStorage.setItem(SS, JSON.stringify({ raw: RC.b64(RAW), kid: ENV.kid, u: ME.u }));
+  }
+  // Older browsers hold edits encrypted directly with the admin password: bring them over once.
+  async function migrateV1(local, user, pass) {
+    try {
+      const old = await RC.keyFromRaw(await RC.deriveRaw(user, pass, local.salt));
+      const odb = await RC.decJSON(old, local);
+      for (const c of odb.clients) for (const p of c.projects) for (const fl of p.files) if (!fl.seed) { const box = await idb.get(fl.id); if (box) await idb.put(fl.id, await RC.encBytes(KEY, await RC.decBytes(old, box))); }
+      DB.clients = odb.clients; localStorage.setItem(LS, JSON.stringify(await envelope()));
+    } catch { /* not this user's old data */ }
   }
   async function resume() {
-    const s = JSON.parse(sessionStorage.getItem(SS) || 'null'); if (!s) return false;
+    const s = JSON.parse(sessionStorage.getItem(SS) || 'null'); if (!s || !s.kid) return false;
     try {
-      SALT = s.salt; RAW = RC.unb64(s.raw); KEY = await RC.keyFromRaw(RAW);
+      RAW = RC.unb64(s.raw); KEY = await RC.keyFromRaw(RAW);
       const local = JSON.parse(localStorage.getItem(LS) || 'null');
-      DB = local && local.salt === SALT ? await RC.decJSON(KEY, local) : await RC.decJSON(KEY, await fetchJSON('data/data.enc'));
+      const env = local && local.kid === s.kid ? local : await fetchJSON('data/data.enc');
+      ENV = { kid: env.kid, keys: env.keys }; DB = await RC.decJSON(KEY, env); setMe(s.u);
       return true;
     } catch { sessionStorage.removeItem(SS); return false; }
   }
@@ -57,7 +92,7 @@
     finally { $('#lbtn').disabled = false; $('#lbtn').textContent = 'Sign in'; }
   });
   $('#bout').onclick = () => { sessionStorage.removeItem(SS); location.hash = ''; location.reload(); };
-  $('#bexport').onclick = exportData;
+  $('#bexport').onclick = () => isAdmin() && exportData();
   $('#menu').onclick = () => $('#side').classList.toggle('open');
   function start() { $('#login').classList.add('hid'); $('#app').classList.remove('hid'); route(); }
   window.addEventListener('hashchange', () => KEY && route());
@@ -66,8 +101,8 @@
     const dl = (name, obj) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
     const out = []; DB.clients.forEach(c => c.projects.forEach(p => p.files.forEach(f => { if (!f.seed) out.push(f); })));
     for (const f of out) { const box = await idb.get(f.id); if (box) { dl(`${f.id}.enc`, box); f.seed = true; } }
-    dl('data.enc', { salt: SALT, ...(await RC.encJSON(KEY, DB)) }); save();
-    alert(`Downloaded data.enc${out.length ? ` and ${out.length} file(s)` : ''}.\n\nTo publish: put them in the site's admin/data/ folder and push to GitHub. Everything stays encrypted with your admin password.`);
+    dl('data.enc', await envelope()); save();
+    alert(`Downloaded data.enc${out.length ? ` and ${out.length} file(s)` : ''}.\n\nTo publish: put them in the site's admin/data/ folder and push to GitHub. Everything stays encrypted; each user opens it with their own password.`);
   }
 
   // ---------- shared calculations ----------
@@ -97,7 +132,15 @@
     document.querySelectorAll('#recent a').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
     $('#side').classList.remove('open');
   }
-  function route() {
+  function route() { routeInner(); lock(); }
+  function lock() {
+    if (isAdmin()) return;
+    const m = $('#main');
+    m.querySelectorAll('input:not(#q),select,textarea').forEach(i => { i.disabled = true; });
+    m.querySelectorAll('button').forEach(b => { if (!(b.dataset.t || b.dataset.v || b.dataset.dl || /print|download/i.test(b.textContent))) b.style.display = 'none'; });
+  }
+  new MutationObserver(() => { if (ME && !isAdmin()) lock(); }).observe(document.getElementById('main'), { childList: true, subtree: true });
+  function routeInner() {
     if (model) { model.destroy(); model = null; }
     const [, a, b, c, tab] = location.hash.split('/');
     const main = $('#main'); main.onclick = null;
@@ -107,7 +150,48 @@
       return clientView(main, cl);
     }
     if (a === 'clients') return clientsView(main);
+    if (a === 'users' && isAdmin()) return usersView(main);
     dashboard(main);
+  }
+
+  // ---------- users & roles (admin only) ----------
+  function usersView(main) {
+    chrome('User access', 'Settings', 'users', `<button class="btn p" id="nu">${ic('plus')}Add user</button>`);
+    const U = DB.users || (DB.users = []);
+    const has = u => ENV.keys.some(k => k.id === u._id);
+    const draw = async () => {
+      for (const u of U) u._id = await uidOf(u.u);
+      main.innerHTML = `<div class="card"><h2>${ic('users')}Users and roles<span class="muted">${U.length} accounts</span></h2><div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Access</th><th></th></tr></thead><tbody>
+        ${U.map((u, i) => `<tr><td><input data-i="${i}" value="${esc(u.name)}" style="max-width:220px"></td><td><code>${esc(u.u)}</code></td>
+          <td><select data-r="${i}" ${u.u === ME.u ? 'disabled' : ''}><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin: full access</option><option value="partner" ${u.role === 'partner' ? 'selected' : ''}>Partner: view only</option></select></td>
+          <td>${has(u) ? '<span class="pill" style="--pc:#1f9d5c">Active</span>' : '<span class="pill" style="--pc:#c8372d">No password</span>'}</td>
+          <td class="n" style="white-space:nowrap"><button class="btn s" data-pw="${i}">Set password</button> ${u.u === ME.u ? '' : `<button class="btn s d" data-del="${i}">Remove</button>`}</td></tr>`).join('')}
+        </tbody></table></div>
+        <p class="muted" style="margin:14px 0 0">Admins can create and edit everything. Partners see the dashboard, clients, 3D designs, drawings and quotations, but cannot change or export anything. After any change here, use <b>Export data</b> and publish the files so the new logins work on the live site.</p></div>`;
+    };
+    const commit = () => { save(); draw(); };
+    const genPw = () => 'Rise-' + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 55]).join('').replace(/^(.{6})/, '$1-');
+    async function setPw(u) {
+      const pw = prompt(`New password for ${u.name} (${u.u}).\nLeave as is to use this generated one:`, genPw()); if (!pw) return;
+      if (pw.length < 8) return alert('Use at least 8 characters.');
+      const w = await wrapFor(u.u, pw); ENV.keys = ENV.keys.filter(k => k.id !== w.id).concat(w); commit();
+      alert(`Password set for ${u.u}.\n\nShare it privately, then Export data and publish so it works on the live site.`);
+    }
+    main.onclick = async e => {
+      const t = e.target.closest('button'); if (!t) return;
+      if (t.dataset.pw) return setPw(U[+t.dataset.pw]);
+      if (t.dataset.del) { const u = U[+t.dataset.del]; if (!confirm(`Remove ${u.name} (${u.u})? They will no longer be able to sign in once you export and publish.`)) return; ENV.keys = ENV.keys.filter(k => k.id !== u._id); U.splice(+t.dataset.del, 1); commit(); }
+    };
+    main.oninput = e => { const i = e.target.dataset.i; if (i != null) { U[+i].name = e.target.value; save(); } };
+    main.onchange = e => { const r = e.target.dataset.r; if (r != null) { U[+r].role = e.target.value; commit(); } };
+    $('#nu').onclick = async () => {
+      const u = (prompt('Username for the new user (letters, numbers, dot or dash):') || '').trim().toLowerCase(); if (!u) return;
+      if (!/^[a-z0-9.\-]{3,32}$/.test(u)) return alert('Use 3 to 32 letters, numbers, dots or dashes.');
+      if (U.some(x => x.u === u)) return alert('That username already exists.');
+      const role = confirm('Give this user full Admin access?\n\nOK = Admin, Cancel = Partner (view only)') ? 'admin' : 'partner';
+      const rec = { u, name: prompt('Display name:', role === 'partner' ? 'Partner' : u) || u, role }; U.push(rec); await draw(); await setPw(rec);
+    };
+    draw();
   }
 
   // ---------- dashboard ----------

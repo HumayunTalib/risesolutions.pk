@@ -154,3 +154,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
   main{padding:0}
   .card.printme{border:0;padding:0;box-shadow:none}
 }
+
+/* roles */
+.who{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 10px;color:#fff;font-size:13px}
+.who .role{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:99px;background:#1f9d5c;color:#fff}
+.who .role.partner{background:#3b7dc4}
+body.ro .adm,body.ro #nc,body.ro #np,body.ro #nu,body.ro #dc,body.ro #dp,body.ro #clrx,body.ro #rst,body.ro #snap,body.ro [data-rm],body.ro label:has(#up){display:none!important}
+body.ro .topbar h1::after{content:"View only";margin-left:10px;vertical-align:middle;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:99px;background:#e8f0fa;color:#3b7dc4}
