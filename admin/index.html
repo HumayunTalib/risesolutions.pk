@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>RISE Energy Admin</title>
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<section id="login">
+  <form id="lform" autocomplete="on">
+    <img src="../assets/logo.png" alt="RISE Energy">
+    <h1>Admin sign in</h1>
+    <div class="f"><label for="lu">Username</label><input id="lu" name="username" autocomplete="username" required></div>
+    <div class="f"><label for="lp">Password</label><input id="lp" name="password" type="password" autocomplete="current-password" required></div>
+    <div id="lerr" role="alert"></div>
+    <button class="btn p" style="width:100%;justify-content:center" id="lbtn">Sign in</button>
+    <p class="muted" style="margin:14px 0 0"><a href="../">← Back to website</a></p>
+  </form>
+</section>
+
+<section id="app" class="hid">
+  <header class="top">
+    <img src="../assets/logo.png" alt=""><b>RISE Energy · Admin</b>
+    <span class="sp"></span>
+    <button class="btn s" id="bexport" title="Download the encrypted data file to publish on the site">Export data</button>
+    <button class="btn s" id="bout">Sign out</button>
+  </header>
+  <main id="main"></main>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="crypto.js"></script>
+<script src="model3d.js"></script>
+<script src="quote.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
