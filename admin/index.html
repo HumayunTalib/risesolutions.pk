@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src blob:; object-src 'none'; connect-src 'self'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src blob:; object-src 'none'; connect-src 'self' https://api.github.com; worker-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>RISE Energy Admin</title>
 <link rel="icon" type="image/png" href="../assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=b15b3b3e">
+<link rel="stylesheet" href="admin.css?v=82ddc027">
 </head>
 <body class="boot">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -58,11 +58,18 @@
     <nav>
       <a href="#/" data-nav="home"><svg class="ic"><use href="#i-grid"/></svg>Dashboard</a>
       <a href="#/clients" data-nav="clients"><svg class="ic"><use href="#i-users"/></svg>Clients</a>
+      <a href="#/projects" data-nav="projects"><svg class="ic"><use href="#i-panel"/></svg>Projects</a>
+      <a href="#/library" data-nav="library" class="adm"><svg class="ic"><use href="#i-file"/></svg>Library &amp; templates</a>
+      <a href="#/blender" data-nav="blender" class="adm"><svg class="ic"><use href="#i-cube"/></svg>Artificial Blender</a>
+      <a href="#/history" data-nav="history" class="adm"><svg class="ic"><use href="#i-chart"/></svg>History &amp; archive</a>
+      <a href="#/backups" data-nav="backups" class="adm"><svg class="ic"><use href="#i-down"/></svg>Backup &amp; recovery</a>
+      <a href="#/activity" data-nav="activity" class="adm"><svg class="ic"><use href="#i-str"/></svg>Activity log</a>
       <a href="#/users" data-nav="users" class="adm"><svg class="ic"><use href="#i-users"/></svg>User access</a>
     </nav>
     <div class="sec">Recent projects</div>
     <nav id="recent"></nav>
     <div class="foot">
+      <div id="sync" class="sync off"></div>
       <div id="who" class="who"></div>
       <a class="btn" href="../" target="_blank" rel="noopener"><svg class="ic"><use href="#i-web"/></svg>View website</a>
       <button class="btn adm" id="bexport" title="Download the encrypted data file to publish on the site"><svg class="ic"><use href="#i-down"/></svg>Export data</button>
@@ -80,6 +87,7 @@
 <script src="crypto.js?v=c64960f3" defer></script>
 <script src="model3d.js?v=605ca052" defer></script>
 <script src="quote.js?v=638cd2ac" defer></script>
-<script src="app.js?v=082931b6" defer></script>
+<script src="system.js?v=b4919a04" defer></script>
+<script src="app.js?v=d6492330" defer></script>
 </body>
 </html>

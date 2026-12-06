@@ -165,3 +165,13 @@ body.ro .topbar h1::after{content:"View only";margin-left:10px;vertical-align:mi
 /* boot: hide login while restoring a session */
 body.boot #login,body.boot #app{visibility:hidden}
 body.boot::after{content:"Loading…";position:fixed;inset:0;display:grid;place-items:center;font:600 14px Inter,system-ui,sans-serif;color:#5f6b67}
+
+/* system */
+.sync{font-size:12px;padding:6px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;color:#cfe0ea}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:#8a96a1}
+.sync.ok::before{background:#1f9d5c}.sync.pend::before{background:#d49a2a}.sync.off::before{background:#8a96a1}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.mode{border:1px solid var(--bd);border-radius:12px;padding:12px 14px;cursor:pointer;display:grid;gap:4px}
+.mode input{width:auto;margin:0}.mode b{font-size:14px}.mode span{font-size:12px;color:var(--m,#5f6b67)}
+.mode:has(input:checked){border-color:#15909a;box-shadow:0 0 0 2px rgba(21,144,154,.15);background:#f3fafa}
+#tact{flex-wrap:wrap;justify-content:flex-end}

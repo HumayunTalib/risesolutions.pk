@@ -27,7 +27,7 @@
   })();
   let saveT;
   const envelope = async () => ({ v: 2, kid: ENV.kid, keys: ENV.keys, ...(await RC.encJSON(KEY, DB)) });
-  function save() { if (!isAdmin()) return; clearTimeout(saveT); saveT = setTimeout(async () => { try { localStorage.setItem(LS, JSON.stringify(await envelope())); } catch (e) { console.error(e); } }, 400); }
+  function save(internal) { if (!isAdmin()) return; if (!internal) { DB.rev = (DB.rev || 0) + 1; RS.changed(); } RS.Cloud.badge(); clearTimeout(saveT); saveT = setTimeout(async () => { try { localStorage.setItem(LS, JSON.stringify(await envelope())); } catch (e) { console.error(e); } }, 400); }
   async function fetchJSON(u) { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return r.json(); }
   async function fileBlob(f) {
     let box = await idb.get(f.id).catch(() => null);
@@ -54,6 +54,15 @@
     const kek = await RC.keyFromRaw(await RC.deriveRaw(u, pass, k.salt));
     return RC.decBytes(kek, k.w);
   }
+  const ctx = { get DB() { return DB; }, setDB: d => { DB = d; }, get KEY() { return KEY; }, get ENV() { return ENV; }, get ME() { return ME; }, isAdmin: () => isAdmin(),
+    save: x => save(x), route: () => route(), chrome: (...a) => chrome(...a), kpi: (...a) => kpi(...a), pill: x => pill(x), esc, ic, fmt, rs, uid: () => uid() + uid().slice(0, 4), idb, envelope: () => envelope(), newProject: n => newProject(n) };
+  async function boot(fresh) {
+    RS.migrate(DB); await RS.init(ctx);
+    if (await RS.syncDown()) { /* newer cloud data loaded */ }
+    if (fresh && isAdmin()) { RS.log('Signed in'); save(true); }
+    RS.Cloud.badge();
+    setInterval(async () => { if (document.hidden) return; const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return; if (await RS.syncDown()) route(); }, 120e3);
+  }
   async function login(user, pass) {
     const seed = await fetchJSON('data/data.enc');
     let local = null; try { local = JSON.parse(localStorage.getItem(LS) || 'null'); } catch { }
@@ -65,6 +74,7 @@
     if (local && local.salt && !local.kid) await migrateV1(local, user, pass);
     setMe(user);
     const sess = JSON.stringify({ raw: RC.b64(RAW), kid: ENV.kid, u: ME.u, exp: Date.now() + 7 * 864e5 });
+    await boot(true);
     sessionStorage.setItem(SS, sess); if ($('#lrem').checked) localStorage.setItem(SS, sess); else localStorage.removeItem(SS);
   }
   // Older browsers hold edits encrypted directly with the admin password: bring them over once.
@@ -82,7 +92,7 @@
       RAW = RC.unb64(s.raw); KEY = await RC.keyFromRaw(RAW);
       const local = JSON.parse(localStorage.getItem(LS) || 'null');
       const env = local && local.kid === s.kid ? local : await fetchJSON('data/data.enc');
-      ENV = { kid: env.kid, keys: env.keys }; DB = await RC.decJSON(KEY, env); setMe(s.u);
+      ENV = { kid: env.kid, keys: env.keys }; DB = await RC.decJSON(KEY, env); setMe(s.u); await boot(false);
       return true;
     } catch { sessionStorage.removeItem(SS); localStorage.removeItem(SS); return false; }
   }
@@ -152,6 +162,12 @@
     }
     if (a === 'clients') return clientsView(main);
     if (a === 'users' && isAdmin()) return usersView(main);
+    if (a === 'projects') return RS.projectsView(main);
+    if (isAdmin() && a === 'library') return RS.libraryView(main);
+    if (isAdmin() && a === 'history') return RS.historyView(main);
+    if (isAdmin() && a === 'backups') return RS.backupsView(main);
+    if (isAdmin() && a === 'blender') return RS.blenderView(main, b);
+    if (isAdmin() && a === 'activity') return RS.activityView(main);
     dashboard(main);
   }
 
@@ -211,7 +227,7 @@
       </tbody></table></div></div>`;
     $('#nc').onclick = newClient;
   }
-  function newClient() { const c = { id: uid(), name: 'New client', contact: '', phone: '', email: '', city: '', address: '', notes: '', projects: [] }; DB.clients.push(c); save(); location.hash = `#/c/${c.id}`; }
+  function newClient() { const c = { id: uid() + uid().slice(0, 4), code: 'RC-' + String(++DB.seq).padStart(4, '0'), createdAt: new Date().toISOString(), history: [], name: 'New client', contact: '', phone: '', email: '', city: '', address: '', notes: '', projects: [] }; DB.clients.push(c); RS.log('Registered client', c.code); save(); location.hash = `#/c/${c.id}`; }
 
   function clientsView(main) {
     chrome('Clients', 'Directory', 'clients', `<button class="btn p" id="nc">${ic('plus')}New client</button>`);
@@ -228,7 +244,7 @@
 
   // ---------- client ----------
   function clientView(main, cl) {
-    chrome(cl.name, `<a href="#/clients">Clients</a>`, 'clients', `<button class="btn p" id="np">${ic('plus')}New project</button>`);
+    chrome(cl.name, `<a href="#/clients">Clients</a> · <code>${esc(cl.code || '')}</code>`, 'clients', `<button class="btn p" id="np">${ic('plus')}New project</button>`);
     const f = (k, lab) => `<div><label>${lab}</label><input data-k="${k}" value="${esc(cl[k])}"></div>`;
     main.innerHTML = `<div class="cols"><div class="card"><h2>${ic('panel')}Projects</h2>
         <table><thead><tr><th>Project</th><th>Site</th><th>Status</th><th class="n">Modules</th><th class="n">kWp</th></tr></thead><tbody>
@@ -236,23 +252,24 @@
         </tbody></table></div>
       <div class="card"><h2>${ic('users')}Client details</h2><div class="grid" style="grid-template-columns:1fr">${f('name', 'Company / name')}${f('contact', 'Contact person')}${f('phone', 'Phone')}${f('email', 'Email')}${f('city', 'City')}${f('address', 'Address')}
         <div><label>Notes</label><textarea data-k="notes" rows="3">${esc(cl.notes)}</textarea></div></div>
-        <div class="row" style="margin-top:14px"><button class="btn s d" id="dc">Delete client</button></div></div></div>`;
+        <div class="row" style="margin-top:14px"><button class="btn s d" id="dc">Archive client</button></div></div></div>${RS.clientHistory(cl)}`;
     main.querySelectorAll('[data-k]').forEach(i => i.oninput = () => { cl[i.dataset.k] = i.value; save(); if (i.dataset.k === 'name') $('#ptitle').textContent = i.value; });
-    $('#np').onclick = () => { const p = newProject(cl.name); cl.projects.push(p); save(); location.hash = `#/c/${cl.id}/${p.id}/model`; };
-    $('#dc').onclick = () => { if (confirm(`Delete ${cl.name} and all its projects? This cannot be undone.`)) { DB.clients.splice(DB.clients.indexOf(cl), 1); save(); location.hash = '#/clients'; } };
+    $('#np').onclick = () => RS.newProjectDialog(cl.id);
+    $('#dc').onclick = () => RS.trashClient(cl);
   }
-  function newProject(clientName) { return { id: uid(), name: 'New project', site: '', status: 'Survey', model: { ...RM3D.DEF, bays: [true, true, true], excluded: [] }, quote: RQ.defaults(clientName), files: [], stats: null }; }
+  function newProject(clientName) { return { id: uid(), name: 'New project', site: '', status: 'Survey', model: { ...RM3D.DEF, bays: [true, true, true], excluded: [] }, quote: RQ.defaults(clientName), files: [], stats: null, versions: [], createdAt: new Date().toISOString() }; }
 
   // ---------- project ----------
   function projectView(main, cl, p, tab) {
-    const T = { overview: ['grid', 'Overview'], model: ['cube', '3D design'], drawings: ['file', 'Drawings'], quote: ['cash', 'Quotation'] };
-    chrome(p.name, `<a href="#/clients">Clients</a> / <a href="#/c/${cl.id}">${esc(cl.name)}</a>`, p.id, pill(p.status));
+    const T = { overview: ['grid', 'Overview'], model: ['cube', '3D design'], drawings: ['file', 'Drawings'], quote: ['cash', 'Quotation'], ...(isAdmin() ? { history: ['chart', 'History'] } : {}) };
+    chrome(p.name, `<a href="#/clients">Clients</a> / <a href="#/c/${cl.id}">${esc(cl.name)}</a> · <code>${esc(p.code || '')}</code>`, p.id, pill(p.status) + (isAdmin() ? RS.projectActions(cl, p) : '')); RS.bindProjectActions(cl, p);
     main.innerHTML = `<div class="tabs">${Object.entries(T).map(([k, [i, v]]) => `<button class="${k === tab ? 'on' : ''}" data-t="${k}">${ic(i)}${v}</button>`).join('')}</div><div id="pv"></div>`;
     main.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) location.hash = `#/c/${cl.id}/${p.id}/${b.dataset.t}`; };
     const pv = $('#pv');
     if (tab === 'model') return modelTab(pv, p);
     if (tab === 'drawings') return drawingsTab(pv, p);
     if (tab === 'quote') return RQ.editor(pv, p.quote, () => p.stats, save);
+    if (tab === 'history' && isAdmin()) return RS.historyTab(pv, cl, p);
     overviewTab(pv, cl, p);
   }
 
@@ -299,11 +316,11 @@
         <div><label>Site</label><input data-k="site" value="${esc(p.site)}"></div>
         <div><label>Status</label><select data-k="status">${STATUS.map(([x]) => `<option ${x === p.status ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>
         <div style="margin-top:12px"><label>Notes</label><textarea data-k="notes" rows="3">${esc(p.notes)}</textarea></div>
-        <div class="row" style="margin-top:12px"><button class="btn s d" id="dp">Delete project</button></div></div>`;
+        <div class="row" style="margin-top:12px"><button class="btn s d" id="dp">Archive project</button></div></div>`;
     barChart($('#mchart'), f.monthly);
     pv.querySelectorAll('[data-k]').forEach(i => i.onchange = i.oninput = () => { p[i.dataset.k] = i.value; save(); if (i.dataset.k !== 'notes' && i.type !== 'text') route(); });
     pv.querySelectorAll('[data-d]').forEach(i => i.onchange = () => { D[i.dataset.d] = +i.value; save(); route(); });
-    $('#dp').onclick = () => { if (confirm(`Delete project "${p.name}"? This cannot be undone.`)) { cl.projects.splice(cl.projects.indexOf(p), 1); save(); location.hash = `#/c/${cl.id}`; } };
+    $('#dp').onclick = () => RS.trashProject(cl, p);
   }
 
   // ---------- 3D ----------
@@ -367,13 +384,13 @@
     pv.onclick = async e => {
       const t = e.target.closest('[data-dl],[data-rm],[data-open]'); if (!t) return;
       if (t.dataset.dl) { e.stopPropagation(); const f = p.files[+t.dataset.dl], a = document.createElement('a'); a.href = URL.createObjectURL(await fileBlob(f)); a.download = f.name; a.click(); return; }
-      if (t.dataset.rm) { if (confirm('Remove this file from the project?')) { const f = p.files.splice(+t.dataset.rm, 1)[0]; idb.del(f.id).catch(() => { }); save(); cur = 0; list(); } return; }
+      if (t.dataset.rm) { if (confirm('Remove this file from the project?')) { const f = p.files.splice(+t.dataset.rm, 1)[0]; if (!RS.fileInUse(DB, f.id)) idb.del(f.id).catch(() => { }); RS.log('Removed file', p.name, f.name); save(); cur = 0; list(); } return; }
       if (t.dataset.open) open(+t.dataset.open);
     };
     $('#up').onchange = async e => {
       for (const file of e.target.files) {
         const id = uid() + uid(), box = await RC.encBytes(KEY, new Uint8Array(await file.arrayBuffer()));
-        await idb.put(id, box); p.files.push({ id, name: file.name, type: file.type || 'application/pdf', size: file.size, seed: false });
+        RS.log('Uploaded file', p.name, file.name); await idb.put(id, box); p.files.push({ id, name: file.name, type: file.type || 'application/pdf', size: file.size, seed: false });
       }
       save(); list(); e.target.value = '';
     };
