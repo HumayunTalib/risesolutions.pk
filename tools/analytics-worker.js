@@ -1,5 +1,6 @@
 // Cloudflare Worker: serves aggregated Web Analytics for risesolution.pk to the admin panel.
-// Secrets (set in the Worker's Settings → Variables): CF_API_TOKEN (Account Analytics: Read), PANEL_KEY (any long random string).
+// Secret (Worker Settings → Variables and Secrets): CF_API_TOKEN = API token with Account Analytics: Read only.
+// Only aggregate counts are returned, and only to the site's own origins.
 const ACCOUNT = '0908d75eb868019da4d902fca2f928ba';
 const SITE = '482dfe4916324e2c8f18dd09b2f02b34';
 const ORIGINS = ['https://risesolution.pk', 'https://www.risesolution.pk', 'http://localhost:8765'];
@@ -17,7 +18,8 @@ export default {
     const origin = req.headers.get('Origin') || '';
     const cors = { 'Access-Control-Allow-Origin': ORIGINS.includes(origin) ? origin : ORIGINS[0], 'Access-Control-Allow-Headers': 'X-Panel-Key', 'Vary': 'Origin' };
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
-    if (req.headers.get('X-Panel-Key') !== env.PANEL_KEY) return new Response('Forbidden', { status: 403, headers: cors });
+    if (!ORIGINS.includes(origin)) return new Response('Forbidden', { status: 403, headers: cors });
+    if (!env.CF_API_TOKEN) return Response.json({ error: 'CF_API_TOKEN secret is not set on the Worker yet' }, { status: 500, headers: cors });
     const days = Math.min(90, Math.max(1, +new URL(req.url).searchParams.get('days') || 30));
     const to = new Date(), from = new Date(Date.now() - (days - 1) * 864e5), d = x => x.toISOString().slice(0, 10);
     const r = await fetch('https://api.cloudflare.com/client/v4/graphql', {

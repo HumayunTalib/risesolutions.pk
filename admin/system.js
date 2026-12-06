@@ -476,14 +476,14 @@ const RS = (() => {
   const SRC = [['Search', /(^|\.)(google|bing|duckduckgo|yahoo|yandex|baidu|ecosia|brave)\./i, '#15909a'], ['Social', /(facebook|fb\.|instagram|t\.co$|x\.com|twitter|linkedin|lnkd|youtube|tiktok|pinterest|reddit|whatsapp|wa\.me|snapchat|threads)/i, '#3b7dc4'], ['AI assistants', /(chatgpt|openai|perplexity|claude\.ai|gemini|copilot)/i, '#7b5cc4'], ['Internal', /risesolution\.pk$/i, '#8a96a1']];
   const srcGroup = h => { if (!h) return ['Direct', '#0b3b2e']; for (const [n, re, c] of SRC) if (re.test(h)) return [n, c]; return ['Referral', '#b7791f']; };
   async function trafficView(main, range) {
-    const days = [7, 30, 90].includes(+range) ? +range : 30, cfg = X.DB.analytics || {};
+    const days = [7, 30, 90].includes(+range) ? +range : 30, cfg = { url: 'https://hello-world-black-darkness-cfa0.enzopk3696.workers.dev', ...(X.DB.analytics || {}) };
     X.chrome('Site traffic', 'Website viewership · risesolution.pk', 'traffic', `<div class="seg">${[7, 30, 90].map(d => `<a class="btn s ${d === days ? 'p' : ''}" href="#/traffic/${d}">${d} days</a>`).join('')}</div>`);
     const setup = X.isAdmin() ? `<div class="card"><h2>${X.ic('web')}Connection</h2><p class="muted" style="margin:0 0 10px">Visitor data comes from Cloudflare Web Analytics (installed on every public page, cookie-free). The admin panel reads it through a small Cloudflare Worker.</p>
-      <div class="grid"><div><label>Stats Worker URL</label><input id="aurl" value="${X.esc(cfg.url || '')}" placeholder="https://rise-stats.<name>.workers.dev"></div><div><label>Panel key</label><input id="akey" type="password" placeholder="${cfg.key ? '•••••••• saved' : 'PANEL_KEY from the Worker'}"></div></div>
+      <div class="grid"><div><label>Stats Worker URL</label><input id="aurl" value="${X.esc(cfg.url || '')}" placeholder="https://rise-stats.<name>.workers.dev"></div></div>
       <div class="row" style="margin-top:12px"><button class="btn p s" id="asave">Save</button><a class="btn s" href="https://dash.cloudflare.com/0908d75eb868019da4d902fca2f928ba/web-analytics/overview?siteTag~in=482dfe4916324e2c8f18dd09b2f02b34" target="_blank" rel="noopener">${X.ic('web')}Open full Cloudflare report</a></div></div>` : '';
-    if (!cfg.url || !cfg.key) { main.innerHTML = `<div class="card"><h2>${X.ic('chart')}Waiting for connection</h2><p class="muted" style="margin:0">Tracking is live on the website and collecting data. ${X.isAdmin() ? 'Add the stats Worker below to show it here.' : 'An admin needs to connect the stats Worker.'}</p></div>${setup}`; bindSetup(); return; }
+    if (!cfg.url) { main.innerHTML = `<div class="card"><h2>${X.ic('chart')}Waiting for connection</h2><p class="muted" style="margin:0">Tracking is live on the website and collecting data. ${X.isAdmin() ? 'Add the stats Worker below to show it here.' : 'An admin needs to connect the stats Worker.'}</p></div>${setup}`; bindSetup(); return; }
     main.innerHTML = '<div class="card"><p class="muted" style="margin:0">Loading traffic…</p></div>' + setup; bindSetup();
-    let D; try { const r = await fetch(cfg.url.replace(/\/$/, '') + '/?days=' + days, { headers: { 'X-Panel-Key': cfg.key } }); D = await r.json(); if (!r.ok || D.error) throw new Error(D.error || r.status); }
+    let D; try { const r = await fetch(cfg.url.replace(/\/$/, '') + '/?days=' + days); D = await r.json(); if (!r.ok || D.error) throw new Error(D.error || r.status); }
     catch (e) { main.innerHTML = `<div class="card"><h2>${X.ic('chart')}Could not load traffic</h2><p style="color:#c8372d;margin:0">${X.esc(e.message)}</p></div>` + setup; bindSetup(); return; }
     const byDay = Object.fromEntries(D.days.map(x => [x.key, x])), dates = Array.from({ length: days }, (_, i) => new Date(Date.now() - (days - 1 - i) * 864e5).toISOString().slice(0, 10));
     const vis = dates.map(d => byDay[d] ? byDay[d].visits : 0), pv = dates.map(d => byDay[d] ? byDay[d].views : 0);
@@ -504,7 +504,7 @@ const RS = (() => {
       <div class="card"><h2>${X.ic('users')}Visitors</h2><h3 style="font-size:13px;margin:0 0 6px">Countries</h3><table><tbody>${bar(D.countries.slice(0, 8), Math.max(1, ...D.countries.map(r => r.visits)), r => X.esc(r.key || 'Unknown'))}</tbody></table>
         <h3 style="font-size:13px;margin:14px 0 6px">Devices</h3><table><tbody>${bar(D.devices, Math.max(1, ...D.devices.map(r => r.visits)), r => X.esc(r.key || 'Other'))}</tbody></table></div></div>` + setup;
     bindSetup();
-    function bindSetup() { const b = document.getElementById('asave'); if (b) b.onclick = async () => { await tx('Updated analytics connection', T => { T.analytics = { url: document.getElementById('aurl').value.trim(), key: document.getElementById('akey').value.trim() || cfg.key || '' }; }); X.route(); }; }
+    function bindSetup() { const b = document.getElementById('asave'); if (b) b.onclick = async () => { await tx('Updated analytics connection', T => { T.analytics = { url: document.getElementById('aurl').value.trim() }; }); X.route(); }; }
   }
 
   async function init(ctx) { X = ctx; await Cloud.load(); }
