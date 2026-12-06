@@ -163,6 +163,7 @@
     if (a === 'clients') return clientsView(main);
     if (a === 'users' && isAdmin()) return usersView(main);
     if (a === 'projects') return RS.projectsView(main);
+    if (a === 'traffic') return RS.trafficView(main, b);
     if (isAdmin() && a === 'library') return RS.libraryView(main);
     if (isAdmin() && a === 'history') return RS.historyView(main);
     if (isAdmin() && a === 'backups') return RS.backupsView(main);

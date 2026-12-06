@@ -102,7 +102,7 @@ ${a.faq?.length ? `<h2 id="faq">Frequently asked questions</h2>${a.faq.map(([q, 
 <div class="ctab"><div><b>Want numbers for your own roof or site?</b><p>Send us your last electricity bill and location. Our engineers will size the system and send a quotation with expected generation and payback.</p></div><div class="row"><a class="btn b1" href="${WA}${encodeURIComponent(`Hello RISE Energy! I read "${a.title}" and would like a quotation.`)}" target="_blank" rel="noopener">Get a free quote on WhatsApp</a><a class="btn b2" href="tel:${PHONE}">Call +92 323 6487214</a></div></div>
 </div></div>
 <section class="rel"><h2>Related guides</h2><div class="cards">${rel.map(card).join('')}</div></section>
-</main>${footer}</body></html>`;
+</main>${footer}<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "88b0c4c60b184f7a9afdad5f29fdd2a4"}'></script></body></html>`;
   mkdirSync(join(ROOT, 'blog', a.slug), { recursive: true });
   writeFileSync(join(ROOT, 'blog', a.slug, 'index.html'), page);
 }
@@ -118,7 +118,7 @@ const hub = head({ title: 'Solar Guides for Pakistan: Costs, Sizing, Net Meterin
 <header class="ah"><h1>Solar guides for Pakistan</h1><p class="lede">Straight answers from the engineers who design and install systems across Punjab and beyond: what to buy, how big to go, what it costs to run and how to get connected to the grid.</p></header>
 <nav class="chips" aria-label="Topics">${Object.entries(CATS).map(([k, v]) => `<a href="#${k}">${v}</a>`).join('')}</nav>
 ${Object.entries(CATS).map(([k, v]) => { const L = A.filter(a => a.cat === k); return L.length ? `<section id="${k}"><h2>${v}</h2><div class="cards">${L.map(card).join('')}</div></section>` : ''; }).join('')}
-</main>${footer}</body></html>`;
+</main>${footer}<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "88b0c4c60b184f7a9afdad5f29fdd2a4"}'></script></body></html>`;
 writeFileSync(join(ROOT, 'blog', 'index.html'), hub);
 
 // ---- sitemap & feed ----

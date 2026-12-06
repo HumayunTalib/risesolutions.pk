@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src blob:; object-src 'none'; connect-src 'self' https://api.github.com; worker-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src blob:; object-src 'none'; connect-src 'self' https://api.github.com https://*.workers.dev; worker-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>RISE Energy Admin</title>
 <link rel="icon" type="image/png" href="../assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=82ddc027">
+<link rel="stylesheet" href="admin.css?v=ee3e58b9">
 </head>
 <body class="boot">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -58,6 +58,7 @@
     <nav>
       <a href="#/" data-nav="home"><svg class="ic"><use href="#i-grid"/></svg>Dashboard</a>
       <a href="#/clients" data-nav="clients"><svg class="ic"><use href="#i-users"/></svg>Clients</a>
+      <a href="#/traffic" data-nav="traffic"><svg class="ic"><use href="#i-chart"/></svg>Site traffic</a>
       <a href="#/projects" data-nav="projects"><svg class="ic"><use href="#i-panel"/></svg>Projects</a>
       <a href="#/library" data-nav="library" class="adm"><svg class="ic"><use href="#i-file"/></svg>Library &amp; templates</a>
       <a href="#/blender" data-nav="blender" class="adm"><svg class="ic"><use href="#i-cube"/></svg>Artificial Blender</a>
@@ -87,7 +88,7 @@
 <script src="crypto.js?v=c64960f3" defer></script>
 <script src="model3d.js?v=605ca052" defer></script>
 <script src="quote.js?v=638cd2ac" defer></script>
-<script src="system.js?v=b4919a04" defer></script>
-<script src="app.js?v=d6492330" defer></script>
+<script src="system.js?v=5ece7295" defer></script>
+<script src="app.js?v=63c8135c" defer></script>
 </body>
 </html>

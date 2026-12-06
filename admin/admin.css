@@ -175,3 +175,5 @@ body.boot::after{content:"Loading…";position:fixed;inset:0;display:grid;place-
 .mode input{width:auto;margin:0}.mode b{font-size:14px}.mode span{font-size:12px;color:var(--m,#5f6b67)}
 .mode:has(input:checked){border-color:#15909a;box-shadow:0 0 0 2px rgba(21,144,154,.15);background:#f3fafa}
 #tact{flex-wrap:wrap;justify-content:flex-end}
+
+.seg{display:flex;gap:6px}
